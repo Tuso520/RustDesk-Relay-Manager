@@ -1,0 +1,15 @@
+.git
+.github
+.tools
+.workbuddy
+build
+backups
+upstream
+data
+tests/compatibility/tmp
+tests/compatibility/harness/target
+config/config.yaml
+.env
+*.log
+**/__pycache__
+deploy/hbbr-data

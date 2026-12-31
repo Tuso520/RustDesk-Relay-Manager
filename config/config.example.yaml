@@ -1,0 +1,117 @@
+# RustDesk Relay Manager — 主配置文件（示例模板）
+# 复制为 config/config.yaml 后修改；修改后 1 秒内自动热更新（校验失败则保留上一有效配置）。
+# 所有键名、取值范围与校验规则以 manager/internal/config 为准；`relay-manager -check-config` 可预检。
+
+version: 1
+
+server:
+  enabled: true                 # false 时仅运行健康检测与 GeoIP，不启动 HTTP 接口
+  listen: "127.0.0.1:18080"     # 建议保持回环地址；对外暴露必须置于受保护网络
+  log_level: info               # debug | info | warn | error
+  # 允许调用调度接口的额外来源网段（回环地址始终允许；容器桥接网络部署时按需添加）
+  # allowed_sources:
+  #   - "172.16.0.0/12"
+  # 可选：调度接口共享令牌文件（优先使用环境变量 RRM_HOOK_TOKEN）
+  # hook_token_file: "/run/secrets/rrm_hook_token"
+
+hook:
+  timeout_ms: 30                # Hook 调用外挂的超时（默认 30ms，最大 50ms）
+  max_timeout_ms: 50            # 超时硬上限，不允许超过 50ms
+  fallback: official            # 降级策略：official = 回退到官方原生中继选择
+
+health:
+  interval_seconds: 5           # 检测间隔
+  timeout_ms: 2000              # 单次检测超时
+  failure_threshold: 3          # 连续失败次数达到后判定离线
+  recovery_threshold: 2         # 连续成功次数达到后恢复在线
+  degraded_after_failures: 1    # 连续失败达到该次数即降级（仍参与调度但代价升高）
+  degraded_latency_ms: 500      # 建连耗时超过该值判定降级（0 表示关闭延迟降级）
+  max_concurrency: 16           # 并发探测上限（1-256）
+  allow_link_local: false       # 默认拒绝探测链路本地地址（169.254.0.0/16 等，SSRF 防护）
+  # deny_cidrs:                 # 额外禁止探测的网段
+  #   - "169.254.0.0/16"
+
+geoip:
+  database: "./data/GeoLite2-Country.mmdb"
+  auto_update: true             # 自动更新需要 RRM_GEOIP_LICENSE_KEY 或自定义 update_url
+  cache_ttl_seconds: 3600
+  cache_size: 4096              # 查询缓存容量（LRU，有上限）
+  # update_url: "https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-Country&license_key=${RRM_GEOIP_LICENSE_KEY}&suffix=mmdb"
+  update_interval_hours: 24
+  update_timeout_seconds: 120
+  # overrides:                  # 自定义网段归属（最长前缀优先），优先于数据库
+  #   - cidr: "203.0.113.0/24"
+  #     country: "JP"
+
+scheduler:
+  strategy: geo_weighted
+  default_node: sg-01           # 双方位置均未知时优先使用的节点（必须存在于 nodes 中）
+  weights:                      # 综合代价 = 地理 × 70% + 健康 × 20% + 节点配置 × 10%
+    geography: 70
+    health: 20
+    node_weight: 10
+  default_region_cost: 50       # 矩阵无记录且不同国家/区域时的默认区域代价
+  same_country_cost: 5          # 主控/被控国家与节点国家相同时的默认代价
+  same_region_cost: 25          # 同大洲（region 与洲代码匹配）时的默认代价
+  unknown_country_cost: 50      # 无法识别国家时的代价
+  # rules:                      # 自定义路由规则（按顺序匹配）
+  #   - name: "th-vn-via-my"
+  #     source_country: "TH"    # 留空或 "*" 表示任意
+  #     target_country: "VN"
+  #     node_id: my-01
+  #     mode: prefer            # force = 直接指定；prefer = 降低该节点区域代价
+  #     cost: 5
+
+nodes:
+  - id: sg-01
+    name: 新加坡中继
+    address: rust-sg.mq1.cn:21117
+    country: SG
+    region: AS
+    city: Singapore
+    enabled: true
+    weight: 100
+    priority: 10
+    description: "新加坡官方 hbbr 中继"
+
+  - id: my-01
+    name: 马来西亚中继
+    address: rust-my.mq1.cn:21117
+    country: MY
+    region: AS
+    city: Kuala Lumpur
+    enabled: true
+    weight: 100
+    priority: 10
+
+# 区域代价矩阵：国家 → 节点 → 0-100（越低越优）。数值为人工估算/配置值，不代表客户端真实延迟。
+# 国家键为 ISO 3166-1 alpha-2，可用 "*" 作为通配行；节点 ID 必须在 nodes 中存在。
+regional_cost:
+  SG:
+    sg-01: 5
+    my-01: 15
+  MY:
+    sg-01: 15
+    my-01: 5
+  TH:
+    sg-01: 25
+    my-01: 20
+  VN:
+    sg-01: 25
+    my-01: 35
+  ID:
+    sg-01: 20
+    my-01: 25
+
+logging:
+  file: "./data/logs/relay-manager.log"   # 设为 none 表示仅输出到 stdout
+  retention_days: 7
+  max_total_size_mb: 100
+  max_file_size_mb: 10
+  memory_entries: 500           # 内存环形缓冲区条数（供 /api/v1/logs 查询）
+  anonymize_ip: true            # 日志中客户端 IP 脱敏
+
+admin:
+  # 管理员密码只保存 bcrypt 哈希，首次启动自动生成随机密码并打印一次；
+  # 也可用 `relay-manager -hash-password` 生成哈希，或通过环境变量 RRM_ADMIN_PASSWORD 设置。
+  session_ttl_minutes: 720

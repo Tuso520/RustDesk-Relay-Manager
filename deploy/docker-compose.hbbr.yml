@@ -1,0 +1,31 @@
+# RustDesk Relay Manager — official hbbr only (for every region relay server).
+#
+# Deploy this file on regional relay hosts (Singapore, Malaysia, Thailand, Vietnam, ...).
+# No Relay Manager, no database and no admin console are installed on relay servers:
+# only the official unmodified rustdesk-server image running hbbr.
+#
+# Usage on each relay host:
+#   docker compose -f docker-compose.hbbr.yml up -d
+#
+# Optional: set ENCRYPTED_ONLY=1 and share the hbbs public key in ./hbbr-data/id_ed25519.pub
+# or pass KEY=<public key> to enforce key verification on the relay, matching hbbs settings.
+name: rrm-hbbr
+
+services:
+  hbbr:
+    image: rustdesk/rustdesk-server:1.1.16
+    container_name: hbbr
+    restart: unless-stopped
+    command: hbbr
+    ports:
+      - "21117:21117"
+      - "21119:21119"
+    volumes:
+      - ./hbbr-data:/root
+    environment:
+      TZ: ${TZ:-UTC}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

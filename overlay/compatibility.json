@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "project": "rustdesk-relay-manager",
+  "overlay_version": "1.0.0",
+  "hook_version": "1.0.0",
+  "hook_api_version": "1",
+  "upstream_repo": "https://github.com/rustdesk/rustdesk-server",
+  "updated_at": "2027-01-01",
+  "whitelist": [
+    "src/lib.rs",
+    "src/rendezvous_server.rs",
+    "src/relay_hook.rs"
+  ],
+  "ignored_runtime_artifacts": [
+    "src/version.rs",
+    "db_v2.sqlite3"
+  ],
+  "entry_points": {
+    "module_decl": "src/lib.rs (after `mod version;`): pub mod relay_hook;",
+    "primary_call_site": "src/rendezvous_server.rs :: RendezvousServer::handle_punch_hole_request (relay_server selection for PunchHole / FetchLocalAddr / local_ip relay path)",
+    "secondary_call_site": "src/rendezvous_server.rs :: RendezvousServer::handle_tcp -> RelayResponse arm (mask/local_ip relay path only)",
+    "official_function_kept": "RendezvousServer::get_relay_server(&self, _pa: IpAddr, _pb: IpAddr) -> String (unmodified)"
+  },
+  "upstreams": [
+    {
+      "version": "1.1.16",
+      "tag": "1.1.16",
+      "released_at": "2026-07-20",
+      "commit": "73523b31cfd25d77dee862e6fc9f5e1fb5e485ef",
+      "submodules": {
+        "libs/hbb_common": "83419b6549636ee39dacef7776c473f5802e08d6"
+      },
+      "status": "verified",
+      "verified_at": "2027-01-01",
+      "verified_with": "build + cargo test relay_hook (11 tests) + compat harness (fake clients against patched hbbs)",
+      "patch": "patches/1.1.16.patch",
+      "pristine_sha256": {
+        "src/lib.rs": "0788f3c4428900ed4120e385f91249c07dc70b22d106eb6c1bd5e1581d954683",
+        "src/rendezvous_server.rs": "f73608ebdf5bc35fbc77dadb4abe970df6fd63e0a6aa81e9c7bfaf07365271d4"
+      },
+      "patch_sha256": "fd1ad6da7357b40f65b7f40c63dab0093f52023a8233f4c2ac2f4bd6345e9bd3",
+      "hook_sha256": "d1b04aa75457ddca2a2a8af99606a6396e0182cfb2c19cfae6084728998ad9cc",
+      "anchors": {
+        "lib_rs_after": "mod version;",
+        "punch_hole_statement": "let mut relay_server = self.get_relay_server(addr.ip(), peer_addr.ip());",
+        "punch_hole_function": "async fn handle_punch_hole_request(",
+        "relay_response_statement": "rr.relay_server = self.get_relay_server(addr.ip(), addr_b.ip());",
+        "relay_response_guard": "} else if rr.relay_server == self.inner.local_ip {"
+      },
+      "notes": "relay selection happens once per session in handle_punch_hole_request; the chosen relay is carried to both peers by the official protocol (PunchHole -> PunchHoleSent -> PunchHoleResponse, or RelayResponse). Both call sites await the async hook in per-connection tasks, never in the main io_loop."
+    }
+  ]
+}

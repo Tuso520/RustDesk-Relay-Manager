@@ -1,0 +1,73 @@
+# RustDesk Relay Manager — main server stack (hbbs + hook + relay-manager).
+#
+# Managed by ../../manage.sh install (which generates .env, builds images and prepares data dirs).
+# Both services use host networking so:
+#   * hbbs keeps official ports 21115/21116/21118 (+21117 local hbbr if enabled) reachable directly;
+#   * the manager API listens on 127.0.0.1:18080 (loopback only) and is reachable by hbbs locally;
+#   * the scheduling API is never exposed to the public internet.
+#
+# hbbs has NO dependency on the manager container: if the manager is stopped or broken the hook
+# times out and hbbs falls back to the official relay list (RELAY_SERVERS).
+name: rrm
+
+services:
+  relay-manager:
+    image: ${RRM_MANAGER_IMAGE:-rrm-manager:1.0.0}
+    container_name: rrm-manager
+    restart: unless-stopped
+    network_mode: host
+    user: "${RRM_UID:-65532}:${RRM_GID:-65532}"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      RRM_HOOK_TOKEN: ${RRM_HOOK_TOKEN:?RRM_HOOK_TOKEN must be set in .env}
+      RRM_API_PORT: ${RRM_API_PORT:-18080}
+      RRM_VERSIONS_FILE: /var/lib/rrm/versions.json
+      RRM_GEOIP_LICENSE_KEY: ${RRM_GEOIP_LICENSE_KEY:-}
+      TZ: ${TZ:-UTC}
+    command: ["-config", "/etc/rrm/config.yaml"]
+    volumes:
+      - ../config:/etc/rrm
+      - ../data/manager:/var/lib/rrm
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:${RRM_API_PORT:-18080}/healthz || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  hbbs:
+    image: ${RRM_HBBS_IMAGE:-rrm-hbbs:1.1.16-hook1.0.0}
+    container_name: rrm-hbbs
+    restart: unless-stopped
+    network_mode: host
+    user: "${RRM_UID:-65532}:${RRM_GID:-65532}"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # Official relay list: also the trusted whitelist used by the hook to validate the
+      # manager's answer, and the native fallback list when the plugin is unavailable.
+      RELAY_SERVERS: ${RELAY_SERVERS:?RELAY_SERVERS must be set in .env}
+      RRM_HOOK_ENABLED: ${RRM_HOOK_ENABLED:-1}
+      RRM_HOOK_ENDPOINT: http://127.0.0.1:${RRM_API_PORT:-18080}
+      RRM_HOOK_TOKEN: ${RRM_HOOK_TOKEN:-}
+      RRM_HOOK_TIMEOUT_MS: ${RRM_HOOK_TIMEOUT_MS:-30}
+      RRM_HOOK_MAX_TIMEOUT_MS: ${RRM_HOOK_MAX_TIMEOUT_MS:-50}
+      RRM_HOOK_FAILURE_THRESHOLD: ${RRM_HOOK_FAILURE_THRESHOLD:-3}
+      RRM_HOOK_COOLDOWN_MS: ${RRM_HOOK_COOLDOWN_MS:-5000}
+      RRM_HOOK_MAX_INFLIGHT: ${RRM_HOOK_MAX_INFLIGHT:-64}
+      ENCRYPTED_ONLY: ${ENCRYPTED_ONLY:-0}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ../data/hbbs:/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/21116' || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

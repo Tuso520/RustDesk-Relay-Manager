@@ -1,0 +1,10 @@
+[package]
+name = "rrm-compat-harness"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "Protocol-level compatibility harness: fake RustDesk peers against patched hbbs + hook + Relay Manager"
+
+[dependencies]
+hbb_common = { path = "../../../upstream/rustdesk-server-1.1.16/libs/hbb_common" }
+serde_json = "1.0"

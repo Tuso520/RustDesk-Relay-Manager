@@ -1,0 +1,52 @@
+name: upstream-check
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: check official rustdesk-server releases
+        id: check
+        run: |
+          set +e
+          python3 scripts/check-update.py --json > /tmp/rrm-update.json
+          rc=$?
+          cat /tmp/rrm-update.json
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          d = json.load(open("/tmp/rrm-update.json"))
+          print("latest=%s" % d["latest_upstream"])
+          print("adapt=%s" % ("true" if d["needs_adaptation"] else "false"))
+          PY
+          if [ "$rc" = "1" ]; then exit 1; fi
+      - name: open adaptation issue when a newer official release exists
+        if: ${{ steps.check.outputs.adapt == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LATEST: ${{ steps.check.outputs.latest }}
+        run: |
+          title="上游新版本 ${LATEST} 需要适配"
+          if gh issue list --state open --search "$title" --json title -q '.[].title' | grep -qF "$title"; then
+            echo "issue already exists"; exit 0
+          fi
+          gh issue create --title "$title" --body "scripts/check-update.py 检测到官方 rustdesk-server 新版本 ${LATEST}，当前兼容矩阵尚未验证该版本。
+
+          处理步骤（docs/upgrade.md）:
+          1. ./scripts/fetch-upstream.sh --version ${LATEST}
+          2. python3 overlay/inject.py apply --upstream upstream/rustdesk-server-${LATEST} --allow-unknown
+          3. 审查源码差异并更新 overlay/compatibility.json（commit、pristine hashes、patch）
+          4. ./scripts/upgrade.sh --version ${LATEST} 完成构建、测试与部署确认
+          "

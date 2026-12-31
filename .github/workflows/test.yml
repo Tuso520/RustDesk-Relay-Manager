@@ -1,0 +1,92 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      perf:
+        description: "also run the performance suite"
+        type: boolean
+        default: false
+
+jobs:
+  go:
+    name: Go unit + API tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: manager/go.sum
+      - name: gofmt / vet
+        working-directory: manager
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+      - name: go test -race
+        working-directory: manager
+        run: go test -race -count=1 ./...
+      - name: build manager binary
+        working-directory: manager
+        run: CGO_ENABLED=0 go build -trimpath -o ../build/relay-manager ./cmd/relay-manager
+      - name: blackbox integration + fault tests
+        working-directory: tests
+        env:
+          RRM_BIN: ${{ github.workspace }}/build/relay-manager
+        run: go test -count=1 -v ./integration/ ./fault/
+      - name: performance suite
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.perf }}
+        working-directory: tests
+        env:
+          RRM_PERF: "1"
+          RRM_BIN: ${{ github.workspace }}/build/relay-manager
+        run: go test -count=1 -v -timeout 180s ./performance/
+
+  python-tools:
+    name: Python overlay tooling tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: fetch official upstream source
+        run: ./scripts/fetch-upstream.sh
+      - name: overlay + script tests
+        run: python3 -m unittest discover -s tests/compatibility -p 'test_overlay.py' -v
+
+  compatibility:
+    name: Overlay build + hook tests + protocol harness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.90"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: manager/go.sum
+      - name: fetch official upstream + inject overlay + audit
+        run: |
+          ./scripts/fetch-upstream.sh
+          VERSION="$(cat upstream/CURRENT)"
+          python3 overlay/inject.py apply --upstream "upstream/rustdesk-server-$VERSION" --report build/reports/overlay.json
+          python3 overlay/verify.py audit --upstream "upstream/rustdesk-server-$VERSION" --report build/reports/verify.json
+      - name: build manager + patched hbbs
+        run: ./scripts/build.sh
+      - name: protocol compatibility scenarios
+        run: ./tests/compatibility/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compatibility-reports
+          path: |
+            build/reports/
+            build/versions.json

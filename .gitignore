@@ -1,0 +1,22 @@
+# local toolchains & upstream working copies (never committed)
+.tools/
+upstream/
+upstream/CURRENT
+
+# build outputs & runtime data
+build/
+backups/
+data/
+config/config.yaml
+.env
+deploy/hbbr-data/
+*.log
+
+# test temp dirs / caches
+tests/compatibility/tmp/
+tests/compatibility/harness/target/
+tests/compatibility/harness/Cargo.lock
+__pycache__/
+*.pyc
+.DS_Store
+.workbuddy/

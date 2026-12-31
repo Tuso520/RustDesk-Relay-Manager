@@ -1,0 +1,51 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index 8da29a2..d2c0ccf 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -4,3 +4,4 @@ pub mod common;
+ mod database;
+ mod peer;
+ mod version;
++pub mod relay_hook;
+diff --git a/src/rendezvous_server.rs b/src/rendezvous_server.rs
+index dff45eb..9746891 100644
+--- a/src/rendezvous_server.rs
++++ b/src/rendezvous_server.rs
+@@ -518,7 +518,17 @@ impl RendezvousServer {
+                             // https://github.com/rustdesk/rustdesk-server/issues/24
+                             rr.relay_server = self.inner.local_ip.clone();
+                         } else if rr.relay_server == self.inner.local_ip {
+-                            rr.relay_server = self.get_relay_server(addr.ip(), addr_b.ip());
++                            let official_relay = self.get_relay_server(addr.ip(), addr_b.ip());
++                            // RRM_HOOK_BEGIN: smart relay scheduling via external Relay Manager (fail-open to official)
++                            rr.relay_server = crate::relay_hook::select_relay(
++                                official_relay,
++                                addr.ip(),
++                                addr_b.ip(),
++                                self.relay_servers0.as_slice(),
++                                &self.inner.local_ip,
++                            )
++                            .await;
++                            // RRM_HOOK_END
+                         }
+                     }
+                     msg_out.set_relay_response(rr);
+@@ -727,7 +737,17 @@ impl RendezvousServer {
+             let mut msg_out = RendezvousMessage::new();
+             let peer_is_lan = self.is_lan(peer_addr);
+             let is_lan = self.is_lan(addr);
+-            let mut relay_server = self.get_relay_server(addr.ip(), peer_addr.ip());
++            let official_relay = self.get_relay_server(addr.ip(), peer_addr.ip());
++            // RRM_HOOK_BEGIN: smart relay scheduling via external Relay Manager (fail-open to official)
++            let mut relay_server = crate::relay_hook::select_relay(
++                official_relay,
++                addr.ip(),
++                peer_addr.ip(),
++                self.relay_servers0.as_slice(),
++                &self.inner.local_ip,
++            )
++            .await;
++            // RRM_HOOK_END
+             if ALWAYS_USE_RELAY.load(Ordering::SeqCst) || (peer_is_lan ^ is_lan) {
+                 if peer_is_lan {
+                     // https://github.com/rustdesk/rustdesk-server/issues/24
