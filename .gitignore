@@ -15,7 +15,6 @@ deploy/hbbr-data/
 # test temp dirs / caches
 tests/compatibility/tmp/
 tests/compatibility/harness/target/
-tests/compatibility/harness/Cargo.lock
 __pycache__/
 *.pyc
 .DS_Store
