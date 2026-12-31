@@ -1,0 +1,75 @@
+name: release
+
+# 打 tag（v*）时构建两个镜像并发布到 GHCR：
+#   ghcr.io/tuso520/rrm-manager   Go 管理端（多架构 amd64/arm64）
+#   ghcr.io/tuso520/rrm-hbbs      官方 hbbs 1.1.16 + Hook Overlay（构建内完成注入+审计+hook 测试）
+# 用户即可零构建部署：deploy/docker-compose.quick.yml 直接引用这些镜像。
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+env:
+  OWNER_LC: tuso520
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Derive image tags
+        id: tags
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          echo "ver=${VER}" >> "$GITHUB_OUTPUT"
+          echo "manager=ghcr.io/${OWNER_LC}/rrm-manager" >> "$GITHUB_OUTPUT"
+          echo "hbbs=ghcr.io/${OWNER_LC}/rrm-hbbs" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push manager image (amd64 + arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile.manager
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            VERSION=${{ steps.tags.outputs.ver }}
+            COMMIT=${{ github.sha }}
+          tags: |
+            ${{ steps.tags.outputs.manager }}:latest
+            ${{ steps.tags.outputs.manager }}:${{ steps.tags.outputs.ver }}
+
+      - name: Build & push hbbs image (amd64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile.hbbs
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            UPSTREAM_VERSION=1.1.16
+            UPSTREAM_COMMIT=73523b31cfd25d77dee862e6fc9f5e1fb5e485ef
+          tags: |
+            ${{ steps.tags.outputs.hbbs }}:latest-1.1.16
+            ${{ steps.tags.outputs.hbbs }}:${{ steps.tags.outputs.ver }}-hook1.0.0
+
+      - name: Summary
+        run: |
+          echo "Published images:" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`${{ steps.tags.outputs.manager }}:latest\` (+ :${{ steps.tags.outputs.ver }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`${{ steps.tags.outputs.hbbs }}:latest-1.1.16\` (+ :${{ steps.tags.outputs.ver }}-hook1.0.0)" >> "$GITHUB_STEP_SUMMARY"

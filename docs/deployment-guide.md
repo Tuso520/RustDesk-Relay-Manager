@@ -1,10 +1,20 @@
 # 分步部署手册（主服务器 + 地区中继节点）
 
-> 本手册面向真实生产场景，按操作顺序编写。三个典型场景：
+> 本手册面向真实生产场景，按操作顺序编写。**先用下面的决策表选方案，再按对应章节操作。**
 >
-> - **场景 A（本文重点）**：主服务器**已经在跑官方 rustdesk-server（Docker）**，原地迁移到 Relay Manager，客户端无感。
-> - **场景 B**：主服务器官方 hbbs/hbbr 为裸进程（systemd/pm2/screen）运行。
-> - **场景 C**：全新主服务器直接安装。
+> | 你的情况 | 方案 | 一句话操作 |
+> |---|---|---|
+> | 主服务器**已在跑官方 rustdesk-server（Docker）** | **场景 A（原地迁移）** | `bash bootstrap.sh` 选 1（或 `./manage.sh migrate`）——保留 ID/Key/数据，客户端无感，失败自动回滚 |
+> | 官方 hbbs/hbbr 是裸进程（systemd/pm2/screen） | 场景 B | 停旧进程 → 手动搬密钥/数据库 → `./manage.sh install` |
+> | 全新服务器，第一次安装 | 场景 C | `bash bootstrap.sh` 选 2（或 `./manage.sh install`） |
+> | 想零构建、机器上没有 Go/Rust 工具链 | 方案 3（GHCR 预构建镜像） | `bash bootstrap.sh` 选 3，直接用 `ghcr.io` 镜像 |
+> | 只想尽快试一下，不想改现有服务 | 先看 §6 验证清单 + `disable-hook` | 随时可回纯官方行为 |
+>
+> **最傻瓜式入口**（新机器一条命令，自动完成环境检测→代码获取→官方服务识别→方案引导→部署→后续指引）：
+>
+> ```bash
+> curl -fsSL https://raw.githubusercontent.com/Tuso520/RustDesk-Relay-Manager/main/bootstrap.sh | bash
+> ```
 >
 > 配套参考：[deployment.md](deployment.md)（运维参考）、[upgrade.md](upgrade.md)（升级/回滚）、[api-v1.md](api-v1.md)（API）。
 

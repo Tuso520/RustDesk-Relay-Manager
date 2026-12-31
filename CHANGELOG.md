@@ -31,7 +31,8 @@
   - `.github/workflows/`：`test.yml`、`build.yml`、`upstream-check.yml`。
 - **测试**
   - Go 单测+API 集成（`-race`）、黑盒集成/故障/性能（真实二进制）、Python overlay 工具测试、Rust hook 单测（11）、协议级兼容 harness（真实 patched hbbs + protobuf 假客户端 + 真实 Go 管理端，10 场景）。
-- **文档**：`docs/` 全套 8 篇、`README.md`、`AGENTS.md`、`PROJECT.md`、`THIRD_PARTY_NOTICES.md`、`LICENSE`（AGPL-3.0）。
+- **文档**：`docs/` 全套 9 篇（含 `deployment-guide.md` 分步部署手册）、`README.md`、`AGENTS.md`、`PROJECT.md`、`AI-NOTICE.md`、`THIRD_PARTY_NOTICES.md`、`LICENSE`（AGPL-3.0）。
+- **傻瓜式部署**：`bootstrap.sh` 一键向导（curl|bash 或本地运行：环境检测 → 官方服务识别 → 方案引导 → 部署 → 后续指引）；`deploy/docker-compose.quick.yml` 零构建 GHCR 镜像部署；`.github/workflows/release.yml` 打 tag 自动发布 `ghcr.io/tuso520/rrm-manager`（amd64+arm64）与 `ghcr.io/tuso520/rrm-hbbs`；`AI-NOTICE.md` AI 辅助开发声明。
 
 ### 验证摘要（2027-01-01，macOS arm64 笔记本，无 Docker）
 

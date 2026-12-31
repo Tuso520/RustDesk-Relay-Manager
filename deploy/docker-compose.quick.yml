@@ -1,0 +1,70 @@
+# RustDesk Relay Manager — 零构建快速部署（GHCR 预构建镜像）
+#
+# 不需要 Go/Rust/Python 工具链，不需要 clone 仓库构建：
+#   1. mkdir -p config data/manager data/hbbs && cp config/config.example.yaml config/config.yaml
+#      （若从仓库部署则 bootstrap.sh 会自动完成）
+#   2. 写 .env（见下），然后：
+#      docker compose -f deploy/docker-compose.quick.yml --env-file .env -p rrm up -d
+#
+# .env 必填：
+#   RELAY_SERVERS=rust-sg.example.com,rust-my.example.com      # 全部中继节点（Hook 白名单+官方回退）
+#   RRM_HOOK_TOKEN=<随机长字符串>                               # hook↔manager 共享令牌
+# 可选：
+#   RRM_GEOIP_LICENSE_KEY=...                                   # MaxMind GeoLite2 下载凭据
+#   ENCRYPTED_ONLY=1                                            # 强制 Key 验证（推荐生产）
+#   RRM_UID/RRM_GID                                             # 容器运行用户（默认 65532）
+#
+# 已在官方部署上的机器请优先用 ./bootstrap.sh（自动迁移，保留密钥与数据）。
+name: rrm-quick
+
+services:
+  relay-manager:
+    image: ${RRM_MANAGER_IMAGE:-ghcr.io/tuso520/rrm-manager:latest}
+    container_name: rrm-manager
+    restart: unless-stopped
+    network_mode: host
+    user: "${RRM_UID:-65532}:${RRM_GID:-65532}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      RRM_HOOK_TOKEN: ${RRM_HOOK_TOKEN:?RRM_HOOK_TOKEN must be set in .env}
+      RRM_VERSIONS_FILE: /var/lib/rrm/versions.json
+      RRM_GEOIP_LICENSE_KEY: ${RRM_GEOIP_LICENSE_KEY:-}
+      TZ: ${TZ:-UTC}
+    command: ["-config", "/etc/rrm/config.yaml"]
+    volumes:
+      - ../config:/etc/rrm
+      - ../data/manager:/var/lib/rrm
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:18080/healthz || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  hbbs:
+    image: ${RRM_HBBS_IMAGE:-ghcr.io/tuso520/rrm-hbbs:latest-1.1.16}
+    container_name: rrm-hbbs
+    restart: unless-stopped
+    network_mode: host
+    user: "${RRM_UID:-65532}:${RRM_GID:-65532}"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      RELAY_SERVERS: ${RELAY_SERVERS:?RELAY_SERVERS must be set in .env}
+      RRM_HOOK_ENABLED: ${RRM_HOOK_ENABLED:-1}
+      RRM_HOOK_ENDPOINT: http://127.0.0.1:18080
+      RRM_HOOK_TOKEN: ${RRM_HOOK_TOKEN:-}
+      RRM_HOOK_TIMEOUT_MS: ${RRM_HOOK_TIMEOUT_MS:-30}
+      RRM_HOOK_MAX_TIMEOUT_MS: ${RRM_HOOK_MAX_TIMEOUT_MS:-50}
+      ENCRYPTED_ONLY: ${ENCRYPTED_ONLY:-0}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ../data/hbbs:/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/21116' || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
