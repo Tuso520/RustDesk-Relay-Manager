@@ -21,7 +21,31 @@ if [ -z "$HBBS_BIN" ]; then
 fi
 [ -n "$HBBS_BIN" ] && [ -x "$HBBS_BIN" ] || die "patched hbbs binary not found; run scripts/build.sh first"
 [ -x "$RRM_ROOT/build/relay-manager" ] || die "build/relay-manager not found; run scripts/build.sh --manager-only"
-[ -f "$RRM_ROOT/upstream/rustdesk-server-$VERSION/db_v2.sqlite3" ] || die "db template missing in upstream tree"
+
+# The db template is created by hbbs on its first run. In a fresh checkout (CI) it does not
+# exist yet — generate it with a one-shot hbbs run so the harness is self-sufficient.
+DB_TEMPLATE="$RRM_ROOT/upstream/rustdesk-server-$VERSION/db_v2.sqlite3"
+if [ ! -f "$DB_TEMPLATE" ]; then
+  log "db template missing; generating with one-shot hbbs run"
+  tmpl="$(mktemp -d)"
+  port="$((30000 + RANDOM % 20000))"
+  # Bounded one-shot hbbs run: db_v2.sqlite3 + keypair are created on first start.
+  # Foreground `timeout` guarantees this can never hang; background fallback for systems
+  # without coreutils timeout.
+  if command -v timeout >/dev/null 2>&1; then
+    ( cd "$tmpl" && timeout 8 "$HBBS_BIN" -p "$port" >/dev/null 2>&1 ) || true
+  else
+    ( cd "$tmpl" && "$HBBS_BIN" -p "$port" >/dev/null 2>&1 & BPID=$!; sleep 3; kill "$BPID" >/dev/null 2>&1 ) || true
+  fi
+  if [ -f "$tmpl/db_v2.sqlite3" ]; then
+    cp "$tmpl/db_v2.sqlite3" "$DB_TEMPLATE"
+    log "db template generated: $DB_TEMPLATE"
+  else
+    rm -rf "$tmpl"
+    die "db template missing and could not be generated; run scripts/build.sh first"
+  fi
+  rm -rf "$tmpl"
+fi
 
 log "building compatibility harness"
 ( cd "$HARNESS_DIR" && cargo build --release --quiet )
@@ -29,4 +53,6 @@ HARNESS="$CARGO_TARGET_DIR/release/rrm-compat-harness"
 [ -x "$HARNESS" ] || die "harness binary missing at $HARNESS"
 
 log "running protocol compatibility scenarios (hbbs=$HBBS_BIN)"
-"$HARNESS" --hbbs "$HBBS_BIN" --db "$RRM_ROOT/upstream/rustdesk-server-$VERSION/db_v2.sqlite3" --manager "$RRM_ROOT/build/relay-manager"
+# --keep preserves per-scenario tmp dirs (hbbs.log, mock output) for post-mortem in CI.
+log "running protocol compatibility scenarios (hbbs=$HBBS_BIN)"
+"$HARNESS" --keep --hbbs "$HBBS_BIN" --db "$DB_TEMPLATE" --manager "$RRM_ROOT/build/relay-manager"

@@ -118,6 +118,30 @@ print(json.dumps(old, indent=2))
 PY
   log "hbbs built: build/hbbs ($VERSION, $PROFILE, $HBBS_SIZE bytes, sha256 ${HBBS_SHA:0:16}...)"
   log "versions manifest: build/versions.json"
+
+  # Generate the db_v2.sqlite3 template required by tests/compatibility/run.sh: hbbs only
+  # creates it on first run, which never happens in a fresh CI checkout. One-shot run in a
+  # temp dir, copy the database into the upstream tree (idempotent).
+  if [ ! -f "$RRM_ROOT/upstream/rustdesk-server-$VERSION/db_v2.sqlite3" ]; then
+    log "generating db_v2.sqlite3 template (one-shot hbbs run)"
+tmpl="$(mktemp -d)"
+  port="$((30000 + RANDOM % 20000))"
+  # Bounded one-shot hbbs run: db_v2.sqlite3 + keypair are created on first start.
+  # Foreground `timeout` guarantees this can never hang; background fallback for systems
+  # without coreutils timeout.
+  if command -v timeout >/dev/null 2>&1; then
+    ( cd "$tmpl" && timeout 8 "$RRM_ROOT/build/hbbs" -p "$port" >/dev/null 2>&1 ) || true
+  else
+    ( cd "$tmpl" && "$RRM_ROOT/build/hbbs" -p "$port" >/dev/null 2>&1 & BPID=$!; sleep 3; kill "$BPID" >/dev/null 2>&1 ) || true
+  fi
+    if [ -f "$tmpl/db_v2.sqlite3" ]; then
+      cp "$tmpl/db_v2.sqlite3" "$RRM_ROOT/upstream/rustdesk-server-$VERSION/db_v2.sqlite3"
+      log "db template: upstream/rustdesk-server-$VERSION/db_v2.sqlite3"
+    else
+      warn "could not generate db template automatically (tests/compatibility/run.sh needs it)"
+    fi
+    rm -rf "$tmpl"
+  fi
 fi
 
 log "build finished"

@@ -82,7 +82,7 @@ jobs:
       - name: build manager + patched hbbs
         run: ./scripts/build.sh
       - name: protocol compatibility scenarios
-        run: ./tests/compatibility/run.sh
+        run: ./tests/compatibility/run.sh --keep
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -90,3 +90,4 @@ jobs:
           path: |
             build/reports/
             build/versions.json
+            tests/compatibility/tmp/
