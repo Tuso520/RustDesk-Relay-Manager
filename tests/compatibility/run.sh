@@ -48,8 +48,12 @@ if [ ! -f "$DB_TEMPLATE" ]; then
 fi
 
 log "building compatibility harness"
-if ! ( cd "$HARNESS_DIR" && cargo build --release --quiet ); then
-  log "harness build FAILED (cargo exit $?); rustc=$(rustc --version 2>/dev/null || echo unknown), cargo=$(cargo --version 2>/dev/null || echo unknown)"
+HARNESS_BUILD_LOG="$RRM_ROOT/tests/compatibility/tmp/harness-build.log"
+mkdir -p "$RRM_ROOT/tests/compatibility/tmp"
+if ! ( cd "$HARNESS_DIR" && cargo build --release 2>&1 | tee "$HARNESS_BUILD_LOG" ); then
+  log "harness build FAILED (cargo exit ${PIPESTATUS[0]}); rustc=$(rustc --version 2>/dev/null || echo unknown), cargo=$(cargo --version 2>/dev/null || echo unknown)"
+  log "----- harness build log tail (last 60 lines) -----"
+  tail -60 "$HARNESS_BUILD_LOG" 2>/dev/null || true
   die "harness build failed"
 fi
 HARNESS="$CARGO_TARGET_DIR/release/rrm-compat-harness"
