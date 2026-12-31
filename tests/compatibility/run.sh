@@ -48,9 +48,13 @@ if [ ! -f "$DB_TEMPLATE" ]; then
 fi
 
 log "building compatibility harness"
-( cd "$HARNESS_DIR" && cargo build --release --quiet )
+if ! ( cd "$HARNESS_DIR" && cargo build --release --quiet ); then
+  log "harness build FAILED (cargo exit $?); rustc=$(rustc --version 2>/dev/null || echo unknown), cargo=$(cargo --version 2>/dev/null || echo unknown)"
+  die "harness build failed"
+fi
 HARNESS="$CARGO_TARGET_DIR/release/rrm-compat-harness"
 [ -x "$HARNESS" ] || die "harness binary missing at $HARNESS"
+log "harness built: $HARNESS"
 
 log "running protocol compatibility scenarios (hbbs=$HBBS_BIN)"
 # --keep preserves per-scenario tmp dirs (hbbs.log, mock output) for post-mortem in CI.
