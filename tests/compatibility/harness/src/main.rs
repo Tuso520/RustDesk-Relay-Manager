@@ -348,9 +348,15 @@ async fn negotiate_round(port: u16, pk: &str, b_bind_ip: &str, round: usize) -> 
     }
 
     // 2. A (controller) opens a TCP connection and sends PunchHoleRequest for B.
-    let mut a = FramedStream::new(format!("[::1]:{}", port), None, 2000)
-        .await
-        .map_err(|e| format!("A tcp connect: {}", e))?;
+    // hbbs binds a dual-stack `::` socket when IPv6 is available and falls back to an
+    // IPv4-only socket otherwise (GitHub Actions runners disable IPv6). Probe both
+    // loopback families so the harness works on either.
+    let mut a = match FramedStream::new(format!("[::1]:{}", port), None, 1000).await {
+        Ok(s) => s,
+        Err(_) => FramedStream::new(format!("127.0.0.1:{}", port), None, 2000)
+            .await
+            .map_err(|e| format!("A tcp connect (both ::1 and 127.0.0.1 failed): {}", e))?,
+    };
     let mut phr = PunchHoleRequest::new();
     phr.id = b_id.to_string();
     phr.licence_key = pk.to_string();
