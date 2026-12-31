@@ -836,6 +836,24 @@ async fn run(h: &mut Harness) {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
+    // Ensure any panic is printed to stdout as well as stderr, so CI logs always
+    // contain the failure trace even when only stdout is captured reliably.
+    std::panic::set_hook(Box::new(|info| {
+        let location = info
+            .location()
+            .map(|l| format!("{}:{}", l.file(), l.line()))
+            .unwrap_or_else(|| "<unknown>".to_string());
+        let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
+            (*s).to_string()
+        } else if let Some(s) = info.payload().downcast_ref::<String>() {
+            s.clone()
+        } else {
+            "<non-string panic payload>".to_string()
+        };
+        eprintln!("[HARNESS PANIC] {} at {}", payload, location);
+        println!("[HARNESS PANIC] {} at {}", payload, location);
+    }));
+
     let args: Vec<String> = std::env::args().collect();
     let mut hbbs_bin = None;
     let mut db = None;

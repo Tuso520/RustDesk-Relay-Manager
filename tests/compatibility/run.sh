@@ -54,5 +54,22 @@ HARNESS="$CARGO_TARGET_DIR/release/rrm-compat-harness"
 
 log "running protocol compatibility scenarios (hbbs=$HBBS_BIN)"
 # --keep preserves per-scenario tmp dirs (hbbs.log, mock output) for post-mortem in CI.
-log "running protocol compatibility scenarios (hbbs=$HBBS_BIN)"
-"$HARNESS" --keep --hbbs "$HBBS_BIN" --db "$DB_TEMPLATE" --manager "$RRM_ROOT/build/relay-manager"
+# Capture harness output to a log file as well, so a panic (exit 101) or a scenario
+# failure always leaves a readable trace in the CI log even if stdout is truncated.
+HARNESS_LOG="$RRM_ROOT/tests/compatibility/tmp/harness-output.log"
+mkdir -p "$RRM_ROOT/tests/compatibility/tmp"
+set +e
+"$HARNESS" --keep --hbbs "$HBBS_BIN" --db "$DB_TEMPLATE" --manager "$RRM_ROOT/build/relay-manager" 2>&1 | tee "$HARNESS_LOG"
+HARNESS_RC=${PIPESTATUS[0]}
+set -e
+if [ "$HARNESS_RC" -ne 0 ]; then
+  log "harness exited with code $HARNESS_RC; last 40 lines of output:"
+  tail -40 "$HARNESS_LOG" || true
+  # Dump per-scenario hbbs logs for post-mortem.
+  for d in "$RRM_ROOT"/tests/compatibility/tmp/*/; do
+    [ -f "$d/hbbs.log" ] || continue
+    log "----- hbbs.log tail: $d -----"
+    tail -15 "$d/hbbs.log" || true
+  done
+  exit "$HARNESS_RC"
+fi
