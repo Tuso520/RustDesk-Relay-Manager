@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -438,5 +439,66 @@ func TestLookupDuringHotSwap(t *testing.T) {
 	wg.Wait()
 	if c, src := svc.Lookup(netip.MustParseAddr("192.0.2.7")); c != "SG" || src != "mmdb" && src != "cache" {
 		t.Fatalf("service unusable after hot swaps: %q %q", c, src)
+	}
+}
+
+func TestUpdateMonthlyPlaceholderFallsBackOn404(t *testing.T) {
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "live.mmdb")
+	if err := os.WriteFile(dbPath, buildTestDB(t, testGeoNetworks), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gzKR := func() []byte {
+		raw := buildTestDB(t, map[string]string{"192.0.2.0/24": "KR"})
+		var buf bytes.Buffer
+		zw := gzip.NewWriter(&buf)
+		_, _ = zw.Write(raw)
+		_ = zw.Close()
+		return buf.Bytes()
+	}()
+	now := time.Now().UTC()
+	cur, prev := monthKey(now, 0), monthKey(now, -1)
+	var all404 atomic.Bool
+	var hits []string
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		hits = append(hits, r.URL.Path)
+		mu.Unlock()
+		if !all404.Load() && strings.HasSuffix(r.URL.Path, prev+".mmdb.gz") {
+			_, _ = w.Write(gzKR)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+
+	svc := newTestService(t, dbPath, srv.URL+"/dbip-country-lite-${YYYY-MM}.mmdb.gz")
+	if err := svc.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	// Current month not published yet (404) -> previous month must be used.
+	if err := svc.Update(context.Background()); err != nil {
+		t.Fatalf("update with month fallback: %v", err)
+	}
+	if c, _ := svc.Lookup(netip.MustParseAddr("192.0.2.5")); c != "KR" {
+		t.Fatalf("lookup after fallback = %q, want KR", c)
+	}
+	mu.Lock()
+	order := append([]string(nil), hits...)
+	mu.Unlock()
+	if len(order) != 2 || !strings.HasSuffix(order[0], cur+".mmdb.gz") || !strings.HasSuffix(order[1], prev+".mmdb.gz") {
+		t.Fatalf("request order = %v, want current month then previous month", order)
+	}
+	// Every month 404 -> error recorded and the previous database kept.
+	all404.Store(true)
+	if err := svc.Update(context.Background()); err == nil {
+		t.Fatal("expected failure when all candidate months 404")
+	}
+	if c, _ := svc.Lookup(netip.MustParseAddr("192.0.2.5")); c != "KR" {
+		t.Fatalf("failed update replaced database: %q", c)
+	}
+	if st := svc.Status(); st.LastUpdateError == "" {
+		t.Fatal("expected last_update_error recorded")
 	}
 }

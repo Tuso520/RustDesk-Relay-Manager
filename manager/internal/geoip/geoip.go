@@ -475,6 +475,13 @@ func sanitizeErr(err error) string {
 	return msg
 }
 
+// monthKey renders the UTC month of t shifted by offset months as YYYY-MM.
+// It normalises to the first of the month so month arithmetic never skips a month.
+func monthKey(t time.Time, offset int) string {
+	first := time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
+	return first.AddDate(0, offset, 0).Format("2006-01")
+}
+
 // Update downloads a new MMDB database from the configured URL, verifies it and atomically
 // replaces the current database. On any failure the previous database stays in use.
 func (s *Service) Update(ctx context.Context) error {
@@ -508,19 +515,40 @@ func (s *Service) Update(ctx context.Context) error {
 		}
 		rawURL = strings.ReplaceAll(rawURL, "${"+licenseKeyEnv+"}", key)
 	}
+	// Monthly free databases (DB-IP Lite etc.) are published with a delay at the
+	// start of a month. Support ${YYYY-MM} (current UTC month) and, when it was
+	// used, fall back to up to three previous months on HTTP 404.
+	monthly := strings.Contains(rawURL, "${YYYY-MM}")
+	if monthly {
+		rawURL = strings.ReplaceAll(rawURL, "${YYYY-MM}", monthKey(s.nowFn().UTC(), 0))
+	}
 	timeout := time.Duration(cfg.UpdateTimeoutSeconds) * time.Second
 	if timeout <= 0 {
 		timeout = 120 * time.Second
 	}
 	client := &http.Client{Timeout: timeout}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return fail(fmt.Errorf("build geoip download request: %v", sanitizeErr(err)))
+	candidates := []string{rawURL}
+	if monthly {
+		for i := 1; i <= 3; i++ {
+			candidates = append(candidates, strings.ReplaceAll(cfg.UpdateURL, "${YYYY-MM}", monthKey(s.nowFn().UTC(), -i)))
+		}
 	}
-	req.Header.Set("User-Agent", "rustdesk-relay-manager/1.0")
-	resp, err := client.Do(req)
-	if err != nil {
-		return fail(fmt.Errorf("download geoip database: %v", sanitizeErr(err)))
+	var resp *http.Response
+	for i, u := range candidates {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		if err != nil {
+			return fail(fmt.Errorf("build geoip download request: %v", sanitizeErr(err)))
+		}
+		req.Header.Set("User-Agent", "rustdesk-relay-manager/1.0")
+		resp, err = client.Do(req)
+		if err != nil {
+			return fail(fmt.Errorf("download geoip database: %v", sanitizeErr(err)))
+		}
+		if resp.StatusCode == http.StatusNotFound && monthly && i < len(candidates)-1 {
+			_ = resp.Body.Close()
+			continue
+		}
+		break
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

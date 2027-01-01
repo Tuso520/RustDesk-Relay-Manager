@@ -224,7 +224,14 @@ scheduler:
 ```bash
 # 方式 A：MaxMind GeoLite2（免费注册，精度高）
 #   .env 中设置 RRM_GEOIP_LICENSE_KEY=xxx，然后 Web 管理台 → GeoIP 管理 → 立即更新
-# 方式 B：自备兼容 MMDB（如 DB-IP Lite）
+# 方式 B：DB-IP Lite 免费库（无需注册；config/config.yaml）
+#   geoip:
+#     auto_update: true
+#     update_url: "https://download.db-ip.com/free/dbip-country-lite-${YYYY-MM}.mmdb.gz"
+#   ${YYYY-MM} 自动替换为当前 UTC 月份；月初新库未发布(404)时自动回退最多前 3 个月。
+#   合规：CC BY 4.0 须署名 "IP geolocation data by DB-IP.com (https://db-ip.com)"
+#   （见 THIRD_PARTY_NOTICES.md）。精度低于 MaxMind，够调度用。
+# 方式 C：自备兼容 MMDB
 #   config/config.yaml → geoip.database 指向文件路径；或 geoip.update_url 指向可下载的 mmdb(.gz) 地址
 ```
 

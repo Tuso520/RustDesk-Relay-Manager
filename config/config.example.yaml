@@ -37,6 +37,9 @@ geoip:
   cache_ttl_seconds: 3600
   cache_size: 4096              # 查询缓存容量（LRU，有上限）
   # update_url: "https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-Country&license_key=${RRM_GEOIP_LICENSE_KEY}&suffix=mmdb"
+  # 免费替代（DB-IP Lite，CC-BY 4.0 需署名）：${YYYY-MM} 自动替换为当前 UTC 月份，
+  # 月初新库未发布（404）时自动回退最多前 3 个月：
+  # update_url: "https://download.db-ip.com/free/dbip-country-lite-${YYYY-MM}.mmdb.gz"
   update_interval_hours: 24
   update_timeout_seconds: 120
   # overrides:                  # 自定义网段归属（最长前缀优先），优先于数据库

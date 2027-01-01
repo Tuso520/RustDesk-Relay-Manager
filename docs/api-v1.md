@@ -285,7 +285,7 @@
 
 ### `POST /api/v1/geoip/update`
 
-同步执行下载 → 校验 → 原子替换 → 热加载（超时 `update_timeout_seconds + 5s`）。成功 200 `{"ok":true,"status":{...}}`；失败 502 `{"error":{"code":"geoip_update_failed","message":"..."}}`，**旧库继续生效**。下载地址：`geoip.update_url`（支持 `${RRM_GEOIP_LICENSE_KEY}` 占位符，由环境变量替换，绝不回显/落盘）或留空使用 MaxMind 默认直链（需 license key 环境变量）。支持 `.mmdb` 直链或 gzip 压缩内容。
+同步执行下载 → 校验 → 原子替换 → 热加载（超时 `update_timeout_seconds + 5s`）。成功 200 `{"ok":true,"status":{...}}`；失败 502 `{"error":{"code":"geoip_update_failed","message":"..."}}`，**旧库继续生效**。下载地址：`geoip.update_url`（支持 `${RRM_GEOIP_LICENSE_KEY}` 占位符，由环境变量替换，绝不回显/落盘；支持 `${YYYY-MM}` 占位符＝当前 UTC 月份，用于 DB-IP Lite 等月更免费库，遇 404 自动回退最多前 3 个月）或留空使用 MaxMind 默认直链（需 license key 环境变量）。支持 `.mmdb` 直链或 gzip 压缩内容。
 
 ---
 

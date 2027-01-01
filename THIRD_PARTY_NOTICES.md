@@ -45,6 +45,10 @@ Go 标准库随 Go 工具链（BSD-3-Clause）。
 
 GeoLite2 数据库由 MaxMind 发布，受其最终用户许可协议（EULA）约束；本项目**不包含、不再分发**该数据库，也不在仓库中保存任何下载凭据。可通过环境变量 `RRM_GEOIP_LICENSE_KEY` 或自备兼容 MMDB（如 DB-IP Lite，CC BY 4.0）使用。
 
+**DB-IP Lite 署名义务（CC BY 4.0）**：若启用 DB-IP 数据源，部署者须在面向用户的材料中保留署名：
+"IP geolocation data by DB-IP.com (https://db-ip.com), licensed under CC BY 4.0"。
+本项目在本文档与 `docs/deployment-guide.md` §4.4 中保留该署名；二次分发者同样须保留。
+
 ## Python 工具
 
 `overlay/*.py`、`scripts/check-update.py` 仅使用 Python 标准库。

@@ -5,10 +5,14 @@
 # only the official unmodified rustdesk-server image running hbbr.
 #
 # Usage on each relay host:
-#   docker compose -f docker-compose.hbbr.yml up -d
+#   1. mkdir -p hbbr-data
+#   2. Copy the MASTER server's key pair into hbbr-data/ (same key as hbbs, otherwise
+#      clients fail key verification on this relay):
+#        scp root@master:/opt/rrm/data/hbbs/id_ed25519{,.pub} ./hbbr-data/
+#      (`hbbr -k _` derives the key from these files; a fresh key would mismatch.)
+#   3. docker compose -f docker-compose.hbbr.yml up -d
 #
-# Optional: set ENCRYPTED_ONLY=1 and share the hbbs public key in ./hbbr-data/id_ed25519.pub
-# or pass KEY=<public key> to enforce key verification on the relay, matching hbbs settings.
+# Only ports 21117 (relay) and 21119 (relay websocket) need to be reachable from clients.
 name: rrm-hbbr
 
 services:
@@ -16,7 +20,7 @@ services:
     image: rustdesk/rustdesk-server:1.1.16
     container_name: hbbr
     restart: unless-stopped
-    command: hbbr
+    command: hbbr -k _
     ports:
       - "21117:21117"
       - "21119:21119"
