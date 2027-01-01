@@ -212,3 +212,17 @@ harness 启动**真实 patched hbbs**，用官方 `hbb_common` 生成的 protobu
 1. harness 假客户端固定 bind 127.0.0.1，无法做多地理对 → 扩展 `--geo/--relay-list/--geo-repeat` 与可变 peer id（规避官方 RegisterPk TOO_FREQUENT 频率限制）。
 2. `run_e2e.py` 首版端口检测用 bind 误报 TIME_WAIT → 改为 connect 探测；`metrics.Avg` 环形窗口统计失真 → 改为窗口内计算（含单测回归）。
 3. e2e 初版两处测试自身缺陷（F3 区域矩阵对称平手、F1 target 未指向 override 网段）——修正后由产品代码正确行为确认。
+
+## 12. GitHub Actions CI 实测（2027-01-01，Linux ubuntu runner）
+
+`test` workflow 三个 job 在 commit `5392194` 全部 **success**（run 53062888411）：
+Go unit + API tests、Python overlay tooling tests、Overlay build + hook tests + protocol harness（含 10 个协议场景，artifact `compatibility-reports` 45KB 含逐场景 hbbs 日志）。`build` / `release` workflow 此前已 success（`50b5ed2`，GHCR 镜像已发布）。
+
+CI 与本地 macOS 的环境差异及修复（均经真实 CI 失败日志定位）：
+1. **db 模板缺失**：全新 checkout 无 `db_v2.sqlite3` → `scripts/build.sh` 与 `tests/compatibility/run.sh` 增加有界 one-shot hbbs 自愈生成（`timeout 8`）。
+2. **依赖解析漂移**：harness `Cargo.lock` 原被 gitignore，CI 每次重解析 → 提交 lock 固定；并 pin `url =2.4.0`（去掉 idna 1.x→ICU4X 重数据表）、`serde_json =1.0.140`（去掉 zmij）。
+3. **IPv6 环回**：runner 无 IPv6 时官方 `listen_any` 回落 IPv4-only，harness 硬编码 `[::1]` 被拒 → Peer A 先试 `::1` 再回落 `127.0.0.1`。
+4. **E0277（rustls-platform-verifier 0.3.4）**：该 crate 是 hbb_common 的 **Linux 专属依赖**（macOS 不编译，故本地无法复现）；它声明 `rustls-webpki 0.102 default-features=false`，`impl std::error::Error for webpki::Error` 受 `std` feature 门控。hbbs 经 sqlx/reqwest→rustls/std 获得 std；harness 无此链路且 rustls 0.23.49 用 webpki 0.103，致 webpki 0.102 缺 std → `others.rs:234` E0277。修复：harness 增加 Linux 门控直接依赖 `rustls-webpki =0.102.8 features=["std"]`；`cargo tree -e features --target x86_64-unknown-linux-gnu` 确认 std 启用，CI 编译通过。
+5. **诊断增强**：harness panic hook 镜像到 stdout；`run.sh`  tee 编译/运行日志并在失败时打印 tail 与逐场景 hbbs.log，保证 CI 失败可追溯。
+
+环境受限声明：macOS 无 Linux 交叉 C 工具链（ring/zstd-sys build script 无法跨编译），Linux 侧编译与场景由上述 CI run 实测验证；本地 macOS 回归 10/10 通过。
