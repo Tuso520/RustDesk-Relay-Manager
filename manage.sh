@@ -59,6 +59,12 @@ PY
 # ---------------------------------------------------------------------------------------
 prepare_dirs() {
   mkdir -p "$RRM_ROOT/data/hbbs" "$RRM_ROOT/data/manager/logs" "$RRM_ROOT/config" "$RRM_ROOT/build" "$RRM_ROOT/backups"
+  # Containers run as non-root (default 65532). When manage.sh runs as root, the
+  # created dirs stay root-owned and the manager cannot write logs or the config
+  # temp file -> crash loop. Hand them to the container uid.
+  local uid gid
+  if [ "$(id -u)" = "0" ]; then uid=65532; gid=65532; else uid="$(id -u)"; gid="$(id -g)"; fi
+  chown -R "$uid:$gid" "$RRM_ROOT/data" "$RRM_ROOT/config" 2>/dev/null || true
 }
 
 prepare_env() {
@@ -116,6 +122,10 @@ text = text.replace('listen: "127.0.0.1:18080"', f'listen: "127.0.0.1:{port}"')
 open(dst, "w", encoding="utf-8").write(text)
 PY
     chmod 600 "$RRM_ROOT/config/config.yaml"
+    # Readable/writable by the non-root container user (see prepare_dirs).
+    local cuid cgid
+    if [ "$(id -u)" = "0" ]; then cuid=65532; cgid=65532; else cuid="$(id -u)"; cgid="$(id -g)"; fi
+    chown "$cuid:$cgid" "$RRM_ROOT/config/config.yaml" 2>/dev/null || true
   fi
   if [ -x "$RRM_ROOT/build/relay-manager" ]; then
     "$RRM_ROOT/build/relay-manager" -config "$RRM_ROOT/config/config.yaml" -check-config >/dev/null \
