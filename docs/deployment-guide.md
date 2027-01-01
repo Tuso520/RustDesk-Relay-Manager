@@ -107,12 +107,21 @@ cd /opt/rrm
 
 ```bash
 # a) 记录首次生成的管理员密码（只显示一次）
-./manage.sh logs manager | grep "管理员密码"   # 或看 manager 首次启动日志
+./manage.sh logs relay-manager | grep -m1 'generated initial admin password'
+# 没记下/已消费：./manage.sh set-password 交互设置新密码（≥10 字符）
+# 也可 ./manage.sh admin-password 查看取回指引
 
 # b) 打开管理台（SSH 隧道，不要公网暴露 18080）
-ssh -L 18080:127.0.0.1:18080 user@master-server
-# 浏览器访问 http://127.0.0.1:18080
+#    在你自己的电脑上执行（macOS / Linux / Windows PowerShell 通用），保持该终端不关：
+ssh -N -L 18080:127.0.0.1:18080 user@master-server
+#    浏览器访问 http://127.0.0.1:18080 ，账号 admin + 上一步的密码
+#    本机 18080 被占用时换本地端口：
+#    ssh -N -L 18081:127.0.0.1:18080 user@master-server  → 浏览器 http://127.0.0.1:18081
 ```
+
+> 原理：manager 只监听**服务器回环** `127.0.0.1:18080`（`server.listen` 校验拒绝公网 IP），
+> 公网完全摸不到。`-L` 把**你本机**的回环端口经 SSH 加密转发到服务器回环；`-N` 表示只转发、
+> 不开远程 shell。关掉该终端隧道即断，管理台随即不可达——这就是"不公网暴露"的含义。
 
 **回退路径（保留到验证完成后再清理旧容器）**：
 
