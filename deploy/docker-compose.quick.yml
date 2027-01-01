@@ -59,6 +59,7 @@ services:
       RRM_HOOK_TIMEOUT_MS: ${RRM_HOOK_TIMEOUT_MS:-30}
       RRM_HOOK_MAX_TIMEOUT_MS: ${RRM_HOOK_MAX_TIMEOUT_MS:-50}
       ENCRYPTED_ONLY: ${ENCRYPTED_ONLY:-0}
+      ALWAYS_USE_RELAY: ${ALWAYS_USE_RELAY:-}
       TZ: ${TZ:-UTC}
     volumes:
       - ../data/hbbs:/data

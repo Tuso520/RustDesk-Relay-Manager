@@ -62,6 +62,8 @@ services:
       RRM_HOOK_COOLDOWN_MS: ${RRM_HOOK_COOLDOWN_MS:-5000}
       RRM_HOOK_MAX_INFLIGHT: ${RRM_HOOK_MAX_INFLIGHT:-64}
       ENCRYPTED_ONLY: ${ENCRYPTED_ONLY:-0}
+      # Preserve official hbbs behaviour (e.g. ALWAYS_USE_RELAY=Y) across migration.
+      ALWAYS_USE_RELAY: ${ALWAYS_USE_RELAY:-}
       TZ: ${TZ:-UTC}
     volumes:
       - ../data/hbbs:/data

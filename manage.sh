@@ -84,6 +84,7 @@ RRM_HOOK_TOKEN=$(random_secret)
 RRM_ADMIN_PASSWORD=$(random_secret)
 RRM_GEOIP_LICENSE_KEY=${RRM_GEOIP_LICENSE_KEY:-}
 ENCRYPTED_ONLY=${ENCRYPTED_ONLY:-0}
+ALWAYS_USE_RELAY=${ALWAYS_USE_RELAY:-}
 TZ=${TZ:-UTC}
 ENV
     umask 022
@@ -252,6 +253,13 @@ migrate_main() {
   img="$(docker inspect -f '{{.Config.Image}}' "$old")"
   data_dir="$(container_data_dir "$old")"
   relay="$(container_relay_list "$old")"
+  # Carry official runtime behaviour into the new stack so migration is lossless:
+  # ALWAYS_USE_RELAY env and key enforcement (`-k _` -> ENCRYPTED_ONLY=1).
+  local old_aur old_cmd
+  old_aur="$(container_env "$old" ALWAYS_USE_RELAY)"
+  [ -n "$old_aur" ] && export ALWAYS_USE_RELAY="$old_aur"
+  old_cmd="$(docker inspect -f '{{join .Config.Cmd " "}}' "$old" 2>/dev/null || true)"
+  case "$old_cmd" in *"-k _"*) export ENCRYPTED_ONLY=1 ;; esac
   printf '\nDetected existing official deployment:\n  container : %s\n  image     : %s\n  data dir  : %s\n  relay list: %s\n\n' "$old" "$img" "${data_dir:-<not found>}" "${relay:-<none>}"
   [ -n "$data_dir" ] && [ -d "$data_dir" ] || die "cannot locate the existing hbbs data directory (expected a mount at /data or /root containing id_ed25519)"
   ls "$data_dir" | grep -q 'id_ed25519' || die "no id_ed25519 key found in $data_dir - refusing to continue"
