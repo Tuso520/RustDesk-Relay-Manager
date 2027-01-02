@@ -232,3 +232,12 @@ CI 与本地 macOS 的环境差异及修复（均经真实 CI 失败日志定位
 - 变更范围：GeoIP `update_url` 的 `${YYYY-MM}` 占位符与月初 404 月回退（commit `2da2262`，含 `TestUpdateMonthlyPlaceholderFallsBackOn404`）；版本号 1.0.1；示例配置/`manage.sh` 默认 sg-01 地址更正为 `rust.mq1.cn:21117`。
 - 实测（2027-01-02）：`gofmt -l` 无输出；`go vet ./...` 通过；`go test -race -count=1 ./...` 10 个测试包全部 `ok`（api 36.2s、auth 4.5s、config 1.7s、geoip 3.3s、health 1.9s、logging 1.3s、metrics 1.2s、node 1.2s、scheduler 1.2s）。
 - 本次未改 Hook/Overlay/协议路径，未重跑协议 harness、e2e、perf；最近一次全量结果见 §10–§12。
+
+## 14. v1.0.1 生产发布与域名切换（2027-01-02，生产 116.251.216.172）
+
+- DNS：`rust-my.mq1.cn A 166.1.249.193` 经 Mac、主服务器、my-01 三端解析一致。
+- 发布：main `0101ea6` 推送，tag `v1.0.1` 推送；GHCR `ghcr.io/tuso520/rrm-manager:1.0.1` 已构建可拉取（生产 `docker pull` digest `sha256:476c30cc172aa13e…`）。
+- 生产变更：先 `./manage.sh backup`（`backups/rrm-backup-20270102-111752.tar.gz`）；`/opt/rrm` 切至 `v1.0.1`；`.env` 改为 `RRM_MANAGER_IMAGE=rrm-manager:1.0.1`、`RELAY_SERVERS=rust.mq1.cn:21117,rust-my.mq1.cn:21117`；`config.yaml` 中 my-01 地址改为 `rust-my.mq1.cn:21117`、`geoip.update_url` 改为 `${YYYY-MM}` 模板；`docker compose up -d` 重建两个容器（秒级中断）。
+- 实测验证：`rrm-manager`（1.0.1）与 `rrm-hbbs` 均 healthy；`/readyz` nodes=2；manager 启动日志 `version=1.0.1 commit=0101ea6…`；五组调度返回：CN→US / US→CN / CN→CN = `my-01`（`rust-my.mq1.cn:21117`），US→SG / US→MY = `sg-01`（`rust.mq1.cn:21117`）；hbbs `relay-servers` 白名单为域名列表；my-01 经域名健康探测 online（44.8ms）。
+- GeoIP：启动即自动更新成功（DBIP-Country-Lite，sha256 `a2d8a07ed22d`）。2027-01 月库当前已发布（HTTP 200），**生产实际走的是当月库**；月初 404 回退分支仅由单元测试 `TestUpdateMonthlyPlaceholderFallsBackOn404` 覆盖，生产未触发。
+- 未验证：真实 RustDesk 客户端经域名中继的跨境会话。回滚路径：`.env` 恢复 `rrm-manager:1.0.0` 与旧 `RELAY_SERVERS`、`config.yaml.bak-v1.0.1-*` 还原后 `docker compose up -d`。
