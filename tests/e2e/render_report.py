@@ -134,7 +134,7 @@ footer {{ margin-top:30px; color:var(--muted); font-size:12px }}
 img.ui-shot {{ max-width:100%; border:1px solid var(--line); border-radius:8px; margin-top:8px }}
 </style></head><body><div class="wrap">
 <h1>RustDesk Relay Manager — 端到端深度测试报告</h1>
-<div class="sub">真实环境实测：patched hbbs 1.1.16 + relay-manager 1.0.0 + 3 个模拟中继 + 合成 GeoLite2 MMDB + 协议级假客户端 · {esc(now)}</div>
+<div class="sub">真实环境实测：patched hbbs 1.1.16 + relay-manager 1.0.1 + 3 个模拟中继 + 合成 GeoLite2 MMDB + 协议级假客户端 · {esc(now)}</div>
 <div class="verdict">
 <div class="vcard big"><div class="n">{verdict}</div><div class="t">总体结论</div></div>
 <div class="vcard"><div class="n">{passed}</div><div class="t">通过</div></div>

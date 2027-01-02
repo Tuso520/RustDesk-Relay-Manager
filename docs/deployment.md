@@ -39,7 +39,7 @@ cd /opt/rustdesk-relay-manager        # 项目目录（仓库根）
 1. `scripts/build.sh`：拉取官方 `1.1.16` 源码到 `upstream/`（gitignore）→ `overlay/inject.py apply` → `overlay/verify.py audit` → Rust hook 单元测试 → 编译 `build/hbbs` → 写 `build/versions.json`；同时构建 `build/relay-manager`。
 2. 生成 `.env`（600）：随机 `RRM_HOOK_TOKEN`、随机初始 `RRM_ADMIN_PASSWORD`、`RELAY_SERVERS`、镜像 tag、`RRM_API_PORT=18080`、`RRM_UID/RRM_GID`。
 3. 生成 `config/config.yaml`（600）：由 `config/config.example.yaml` 改写容器路径（`/var/lib/rrm/GeoLite2-Country.mmdb`、`/var/lib/rrm/logs/relay-manager.log`）并做 `-check-config` 校验。
-4. 构建镜像 `rrm-manager:1.0.0` 与 `rrm-hbbs:1.1.16-hook1.0.0`。
+4. 构建镜像 `rrm-manager:1.0.1` 与 `rrm-hbbs:1.1.16-hook1.0.0`。
 5. `docker compose up -d`（host 网络、非 root 65532、manager 只读根文件系统、`cap_drop: ALL`）。
 6. 等待 `127.0.0.1:18080/readyz` 就绪：**在终端打印一次初始管理员密码**（`admin`），并立即从 `.env` 删除明文 `RRM_ADMIN_PASSWORD`（密码哈希已写入 `config/config.yaml`）。请立即保存该密码。
 7. 打印 `./manage.sh status` 摘要。

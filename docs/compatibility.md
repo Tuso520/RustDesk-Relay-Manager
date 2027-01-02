@@ -4,7 +4,7 @@
 
 | 组件 | 版本 | 说明 |
 |---|---|---|
-| Go Relay Manager | 1.0.0 | 独立镜像/二进制，可独立升级 |
+| Go Relay Manager | 1.0.1 | 独立镜像/二进制，可独立升级 |
 | Rust Hook（`overlay/relay_hook.rs`） | 1.0.0 | 随 hbbs 镜像编译 |
 | Overlay 工具/格式 | 1.0.0 | `overlay/compatibility.json` schema 1 |
 | 本地 HTTP API | v1 | 向后兼容；新增字段只做追加，不删除/不改义 |

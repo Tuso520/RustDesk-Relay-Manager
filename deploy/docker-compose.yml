@@ -12,7 +12,7 @@ name: rrm
 
 services:
   relay-manager:
-    image: ${RRM_MANAGER_IMAGE:-rrm-manager:1.0.0}
+    image: ${RRM_MANAGER_IMAGE:-rrm-manager:1.0.1}
     container_name: rrm-manager
     restart: unless-stopped
     network_mode: host

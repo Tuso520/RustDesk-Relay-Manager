@@ -226,3 +226,9 @@ CI 与本地 macOS 的环境差异及修复（均经真实 CI 失败日志定位
 5. **诊断增强**：harness panic hook 镜像到 stdout；`run.sh`  tee 编译/运行日志并在失败时打印 tail 与逐场景 hbbs.log，保证 CI 失败可追溯。
 
 环境受限声明：macOS 无 Linux 交叉 C 工具链（ring/zstd-sys build script 无法跨编译），Linux 侧编译与场景由上述 CI run 实测验证；本地 macOS 回归 10/10 通过。
+
+## 13. v1.0.1 回归（2027-01-02，macOS arm64）
+
+- 变更范围：GeoIP `update_url` 的 `${YYYY-MM}` 占位符与月初 404 月回退（commit `2da2262`，含 `TestUpdateMonthlyPlaceholderFallsBackOn404`）；版本号 1.0.1；示例配置/`manage.sh` 默认 sg-01 地址更正为 `rust.mq1.cn:21117`。
+- 实测（2027-01-02）：`gofmt -l` 无输出；`go vet ./...` 通过；`go test -race -count=1 ./...` 10 个测试包全部 `ok`（api 36.2s、auth 4.5s、config 1.7s、geoip 3.3s、health 1.9s、logging 1.3s、metrics 1.2s、node 1.2s、scheduler 1.2s）。
+- 本次未改 Hook/Overlay/协议路径，未重跑协议 harness、e2e、perf；最近一次全量结果见 §10–§12。

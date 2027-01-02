@@ -68,7 +68,7 @@ scheduler:
 nodes:
   - id: sg-01
     name: 新加坡中继
-    address: rust-sg.mq1.cn:21117
+    address: rust.mq1.cn:21117
     country: SG
     region: AS
     city: Singapore

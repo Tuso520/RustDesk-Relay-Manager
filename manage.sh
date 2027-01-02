@@ -84,7 +84,7 @@ RRM_HBBS_IMAGE=rrm-hbbs:${upstream}-hook${hook_ver}
 RRM_API_PORT=18080
 RRM_UID=${uid}
 RRM_GID=${gid}
-RELAY_SERVERS=${RELAY_SERVERS:-rust-sg.mq1.cn:21117,rust-my.mq1.cn:21117}
+RELAY_SERVERS=${RELAY_SERVERS:-rust.mq1.cn:21117,rust-my.mq1.cn:21117}
 RRM_HOOK_ENABLED=1
 RRM_HOOK_TOKEN=$(random_secret)
 RRM_ADMIN_PASSWORD=$(random_secret)
@@ -101,7 +101,7 @@ ENV
   [ -n "$(env_get RRM_UID)" ] || env_set RRM_UID "$uid"
   [ -n "$(env_get RRM_GID)" ] || env_set RRM_GID "$gid"
   [ -n "$(env_get RRM_HOOK_ENABLED)" ] || env_set RRM_HOOK_ENABLED 1
-  [ -n "$(env_get RELAY_SERVERS)" ] || env_set RELAY_SERVERS "rust-sg.mq1.cn:21117,rust-my.mq1.cn:21117"
+  [ -n "$(env_get RELAY_SERVERS)" ] || env_set RELAY_SERVERS "rust.mq1.cn:21117,rust-my.mq1.cn:21117"
   env_set RRM_MANAGER_IMAGE "rrm-manager:${mgr_ver}"
   if [ -z "$(env_get RRM_HBBS_IMAGE)" ]; then
     env_set RRM_HBBS_IMAGE "rrm-hbbs:${upstream}-hook${hook_ver}"

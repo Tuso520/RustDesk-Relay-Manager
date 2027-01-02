@@ -2,6 +2,14 @@
 
 本项目遵循语义化版本；格式参考 Keep a Changelog。
 
+## [1.0.1] - 2027-01-02
+
+### 新增
+
+- **GeoIP 月库占位符与月初 404 回退**：`geoip.update_url` 支持 `${YYYY-MM}`（替换为当前 UTC 月份）；当月初新库尚未发布（HTTP 404）时自动回退最多前 3 个月；全部候选均 404 时保留旧库并记录错误。`manager/internal/geoip/geoip_test.go` 覆盖回退顺序与全部失败分支。
+- **HBbr 节点编排密钥修复**：`deploy/docker-compose.hbbr.yml` 启动命令改为 `hbbr -k _`，从挂载的 `hbbr-data` 读取与主服务器一致的密钥（原命令未显式传 `-k`）。
+- **默认节点地址更正**：`config/config.example.yaml` 与 `manage.sh` 默认 `RELAY_SERVERS` 的 sg-01 地址改为实际可解析的 `rust.mq1.cn:21117`（原 `rust-sg.mq1.cn` 无 DNS 记录）；my-01 使用 `rust-my.mq1.cn:21117`。
+
 ## [1.0.0] - 2027-01-01
 
 首个完整版本：官方 rustdesk-server 1.1.16 的独立智能中继调度外挂（Go 外挂 + Rust 最小 Hook + Overlay 自动适配工具 + 内嵌 Web 管理 + 运维脚本）。

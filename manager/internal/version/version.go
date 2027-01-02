@@ -7,7 +7,7 @@ const APIVersion = "1"
 // Build metadata overridden at link time via -ldflags "-X ...".
 var (
 	// Version is the semantic version of the Go Relay Manager.
-	Version = "1.0.0"
+	Version = "1.0.1"
 	// Commit is the git commit the binary was built from.
 	Commit = "dev"
 	// BuildTime is the UTC build timestamp.

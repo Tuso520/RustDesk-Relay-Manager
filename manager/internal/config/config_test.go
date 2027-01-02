@@ -31,7 +31,7 @@ func TestExampleConfigParses(t *testing.T) {
 	if cfg.Version != 1 || len(cfg.Nodes) != 2 || cfg.Scheduler.DefaultNode != "sg-01" {
 		t.Fatalf("unexpected parsed config: %+v", cfg)
 	}
-	if cfg.Nodes[0].Address != "rust-sg.mq1.cn:21117" || cfg.Nodes[0].Weight != 100 || !cfg.Nodes[0].Enabled {
+	if cfg.Nodes[0].Address != "rust.mq1.cn:21117" || cfg.Nodes[0].Weight != 100 || !cfg.Nodes[0].Enabled {
 		t.Fatalf("node 0 mismatch: %+v", cfg.Nodes[0])
 	}
 	if cfg.RegionalCost["TH"]["my-01"] != 20 || cfg.Hook.TimeoutMs != 30 {

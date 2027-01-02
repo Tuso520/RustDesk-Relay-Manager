@@ -416,7 +416,7 @@ def functional_scenarios(c: ManagerClient) -> None:
     record(g, "F4 /status 全字段完整（节点/调度/健康/GeoIP/进程）", fields_ok,
            f"nodes={status.get('nodes', {}).get('total')}, geoip_available={status.get('geoip', {}).get('available')}, rss_mb={status.get('process', {}).get('rss_mb')}", {"summary": {k: status.get(k) for k in ("status", "uptime_seconds")}})
     st, ver = c.admin("GET", "/api/v1/version")
-    record(g, "F5 /version 组件版本可查", st == 200 and ver.get("manager", {}).get("version") == "1.0.0", f"manager={ver.get('manager', {}).get('version')}, api={ver.get('manager', {}).get('api_version')}", ver)
+    record(g, "F5 /version 组件版本可查", st == 200 and ver.get("manager", {}).get("version") == "1.0.1", f"manager={ver.get('manager', {}).get('version')}, api={ver.get('manager', {}).get('api_version')}", ver)
     st, geo = c.admin("GET", "/api/v1/geoip")
     record(g, "F6 GeoIP 状态（库类型/网段 overrides/缓存命中）", st == 200 and geo.get("available") and geo.get("database_type") == "GeoLite2-Country",
            f"type={geo.get('database_type')}, overrides={geo.get('overrides')}, cache={geo.get('cache', {}).get('size')}", geo)
